@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f5f8">
+<title>マイリンク</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202938;background:#f3f5f8;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 16px calc(28px + env(safe-area-inset-bottom));max-width:720px;margin-inline:auto}
+header{padding:30px 4px 18px}h1{font-size:27px;letter-spacing:-.04em;margin:0 0 6px;font-weight:750}.sub{color:#788394;font-size:13px;margin:0}
+.toolbar{display:flex;gap:9px;margin:14px 0 18px}.btn{border:0;border-radius:12px;padding:12px 15px;font-size:14px;font-weight:650;background:#e5eaf1;color:#344054;cursor:pointer}.btn.primary{background:#315fce;color:white}.btn:active{transform:scale(.98)}
+.group{background:#fff;border:1px solid #e9edf2;border-radius:17px;margin:0 0 12px;box-shadow:0 3px 12px #24324a08;overflow:hidden}.group-head{display:flex;align-items:center;gap:10px;padding:16px 14px;min-height:62px}.group-toggle{display:flex;align-items:center;gap:11px;flex:1;min-width:0;border:0;background:none;text-align:left;color:inherit;padding:0;font-size:16px;font-weight:700}.chevron{width:27px;height:27px;border-radius:9px;background:#f0f3f8;display:grid;place-items:center;color:#697586;transition:transform .2s;flex:none}.group.open .chevron{transform:rotate(90deg)}.group-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.count{font-size:12px;color:#98a2b3;font-weight:500;margin-left:5px}.icon-btn{border:0;background:transparent;color:#8a94a4;font-size:18px;padding:5px 7px;border-radius:8px;cursor:pointer}.icon-btn:active{background:#f0f3f8}.group-body{display:none;padding:0 14px 13px}.group.open .group-body{display:block}.links{display:grid;gap:7px}.link-row{display:flex;align-items:center;gap:8px;background:#f7f8fa;border-radius:11px;padding:10px 10px 10px 13px;min-height:46px}.link-main{min-width:0;flex:1;text-decoration:none;color:#315fce;font-size:14px;font-weight:600;overflow-wrap:anywhere}.link-url{display:block;color:#9aa3b1;font-size:11px;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.empty{color:#a0a8b5;font-size:13px;padding:8px 2px}.group-actions{display:flex;gap:8px;margin-top:10px}.small-btn{border:0;background:#edf2fb;color:#315fce;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:650;cursor:pointer}.small-btn.gray{background:#f0f2f5;color:#687385}
+.note{text-align:center;color:#9aa3b1;font-size:11px;padding:12px 0 0}
+dialog{border:0;border-radius:18px;padding:0;width:min( calc(100% - 32px),440px);box-shadow:0 20px 60px #17203330}dialog::backdrop{background:#18223566;backdrop-filter:blur(3px)}.modal{padding:21px}.modal h2{font-size:19px;margin:0 0 17px}.field{display:block;margin:0 0 13px;font-size:12px;color:#667085;font-weight:650}.field input{display:block;width:100%;margin-top:6px;border:1px solid #dce2ea;border-radius:11px;padding:13px;font:16px inherit;outline:none}.field input:focus{border-color:#7192e5;box-shadow:0 0 0 3px #315fce18}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:19px}.danger{color:#c03939;background:#fff0f0}
+</style>
+</head>
+<body>
+<header><h1>マイリンク</h1><p class="sub">よく使うページを、すっきり整理。</p></header>
+<div class="toolbar"><button class="btn primary" id="addGroup">＋ グループを追加</button><button class="btn" id="resetDemo" title="初期状態に戻す">初期化</button></div>
+<main id="groups"></main><p class="note">この端末のブラウザに自動保存されます</p>
+<dialog id="editor"><form method="dialog" class="modal" id="editForm"><h2 id="modalTitle">リンクを追加</h2><label class="field" id="nameLabel">名前<input id="nameInput" maxlength="80" autocomplete="off" required></label><label class="field" id="urlLabel">URL<input id="urlInput" type="url" inputmode="url" placeholder="https://example.com" autocomplete="url"></label><div class="modal-actions"><button type="button" class="btn" id="cancel">キャンセル</button><button type="submit" class="btn primary">保存</button></div></form></dialog>
+<script>
+const KEY='my-link-collection-v1';
+// file:// で開いた場合など、crypto.randomUUID が使えない環境にも対応
+function makeId(){return (globalThis.crypto && typeof crypto.randomUUID==='function') ? crypto.randomUUID() : 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,11)}
+const starter=[
+ {id:makeId(),name:'仕事',links:[]},
+ {id:makeId(),name:'ニュース',links:[]},
+ {id:makeId(),name:'買い物',links:[]},
+ {id:makeId(),name:'趣味',links:[]},
+ {id:makeId(),name:'調べもの',links:[]},
+ {id:makeId(),name:'その他',links:[]}
+];
+let data;try{data=JSON.parse(localStorage.getItem(KEY))||starter}catch{data=starter}
+let editState=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function safeUrl(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}}
+function openEditor(state,title,name='',url=''){
+ editState=state;$('modalTitle').textContent=title;$('nameLabel').style.display='block';$('urlLabel').style.display=state.type==='group'?'none':'block';$('nameInput').value=name;$('urlInput').value=url;$('urlInput').required=state.type!=='group';if(typeof $('editor').showModal==='function'){ $('editor').showModal(); }else{$('editor').setAttribute('open',''); $('editor').style.display='block'; $('editor').style.position='fixed'; $('editor').style.inset='50% auto auto 50%'; $('editor').style.transform='translate(-50%,-50%)'; $('editor').style.zIndex='1000'; document.body.insertAdjacentHTML('beforeend','<div id="dialogShade" style="position:fixed;inset:0;background:#18223566;z-index:999"></div>');} $('nameInput').focus();
+}
+function render(){
+ const root=$('groups');root.innerHTML='';
+ data.forEach(group=>{
+  const section=document.createElement('section');section.className='group';section.dataset.id=group.id;
+  const head=document.createElement('div');head.className='group-head';
+  const toggle=document.createElement('button');toggle.className='group-toggle';toggle.innerHTML='<span class="chevron">›</span><span class="group-title"></span><span class="count"></span>';
+  toggle.querySelector('.group-title').textContent=group.name;toggle.querySelector('.count').textContent=group.links.length+'件';toggle.addEventListener('click',()=>section.classList.toggle('open'));
+  const rename=document.createElement('button');rename.className='icon-btn';rename.textContent='✎';rename.title='グループ名を編集';rename.onclick=()=>openEditor({type:'group',groupId:group.id},'グループ名を編集',group.name);
+  const remove=document.createElement('button');remove.className='icon-btn';remove.textContent='⋯';remove.title='グループの操作';remove.onclick=()=>{if(confirm('「'+group.name+'」を削除しますか？\n中のリンクも削除されます。')){data=data.filter(g=>g.id!==group.id);save()}};
+  head.append(toggle,rename,remove);
+  const body=document.createElement('div');body.className='group-body';const list=document.createElement('div');list.className='links';
+  if(!group.links.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='リンクはまだありません';list.append(empty)}
+  group.links.forEach(link=>{
+   const row=document.createElement('div');row.className='link-row';const a=document.createElement('a');a.className='link-main';a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=link.name;
+   const small=document.createElement('span');small.className='link-url';small.textContent=link.url;a.append(small);
+   const edit=document.createElement('button');edit.className='icon-btn';edit.textContent='✎';edit.title='編集';edit.onclick=()=>openEditor({type:'link',groupId:group.id,linkId:link.id},'リンクを編集',link.name,link.url);
+   const del=document.createElement('button');del.className='icon-btn';del.textContent='×';del.title='削除';del.onclick=()=>{if(confirm('このリンクを削除しますか？')){group.links=group.links.filter(x=>x.id!==link.id);save()}};
+   row.append(a,edit,del);list.append(row);
+  });
+  const actions=document.createElement('div');actions.className='group-actions';const add=document.createElement('button');add.className='small-btn';add.textContent='＋ リンクを追加';add.onclick=()=>openEditor({type:'link',groupId:group.id},'リンクを追加');actions.append(add);
+  body.append(list,actions);section.append(head,body);root.append(section);
+ });
+}
+$('addGroup').onclick=()=>openEditor({type:'newGroup'},'グループを追加');
+function closeEditor(){if(typeof $('editor').close==='function' && $('editor').open){$('editor').close()}else{$('editor').removeAttribute('open');$('editor').style.display='';$('editor').style.position='';$('editor').style.inset='';$('editor').style.transform='';$('editor').style.zIndex='';$('dialogShade')?.remove()}}
+$('cancel').onclick=closeEditor;
+$('editForm').onsubmit=e=>{
+ e.preventDefault();const name=$('nameInput').value.trim();if(!name)return;
+ if(editState.type==='newGroup')data.push({id:makeId(),name,links:[]});
+ else if(editState.type==='group'){const g=data.find(x=>x.id===editState.groupId);if(g)g.name=name}
+ else {const g=data.find(x=>x.id===editState.groupId);const url=safeUrl($('urlInput').value.trim());if(!url){alert('http:// または https:// で始まるURLを入力してください');return}if(editState.linkId){const l=g.links.find(x=>x.id===editState.linkId);if(l){l.name=name;l.url=url}}else g.links.push({id:makeId(),name,url})}
+ closeEditor();save();
+};
+$('resetDemo').onclick=()=>{if(confirm('すべてのグループとリンクを初期状態に戻しますか？')){data=starter.map(g=>({...g,id:makeId(),links:[]}));save()}};
+render();
+</script>
+</body>
+</html>

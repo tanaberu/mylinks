@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f5f8">
+<meta name="description" content="よく使うページをグループごとに整理するマイリンクアプリ。オフラインでも利用できます。">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>マイリンク</title>
 <style>
 :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202938;background:#f3f5f8;font-synthesis:none}
@@ -75,6 +78,13 @@ $('editForm').onsubmit=e=>{
 };
 $('resetDemo').onclick=()=>{if(confirm('すべてのグループとリンクを初期状態に戻しますか？')){data=starter.map(g=>({...g,id:makeId(),links:[]}));save()}};
 render();
+
+// オフライン利用のためService Workerを登録（HTTPS環境でのみ有効）
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('Service Worker registration failed:', err));
+  });
+}
 </script>
 </body>
 </html>
